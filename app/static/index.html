@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Daily Translation</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1>Daily Translation</h1>
+    <div id="account"></div>
+  </header>
+
+  <main>
+    <section id="signin" class="card hidden">
+      <h2>Sign in to play</h2>
+      <p class="muted">Dev sign-in: any email works locally.</p>
+      <form id="signin-form">
+        <input id="email" type="email" placeholder="you@example.com" required>
+        <button type="submit">Sign in</button>
+      </form>
+    </section>
+
+    <section id="game" class="hidden">
+      <div class="settings">
+        <label>Learning
+          <select id="target-language"></select>
+        </label>
+        <label class="toggle">
+          <input id="answers-mode" type="checkbox">
+          <span>Give me answers</span>
+        </label>
+      </div>
+
+      <div id="sentence-card" class="card pinned">
+        <div class="meta"><span id="sentence-lang"></span> · <span id="sentence-date"></span> · <span id="round-status"></span></div>
+        <p id="sentence-text" class="sentence"></p>
+      </div>
+
+      <div id="chat" class="chat" aria-live="polite"></div>
+
+      <form id="composer" class="composer">
+        <textarea id="message" rows="2" maxlength="500" placeholder="Type your translation, or ask a question…" required></textarea>
+        <div class="actions">
+          <button type="submit" data-kind="attempt" class="primary">Submit translation</button>
+          <button type="submit" data-kind="question">Ask a question</button>
+        </div>
+      </form>
+      <p id="error" class="error"></p>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

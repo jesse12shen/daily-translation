@@ -1,0 +1,38 @@
+:root {
+  --bg: #f7f7f5; --fg: #1d1d1b; --muted: #6b6b66; --card: #fff; --border: #e2e2dc;
+  --accent: #2f6fdd; --host: #eef3fc; --player: #f1f1ec; --ok: #1f8a4c; --err: #c0392b;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #161615; --fg: #ececea; --muted: #9a9a94; --card: #1f1f1e; --border: #33332f;
+          --host: #1d2738; --player: #2a2a27; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 16px/1.5 system-ui, sans-serif; background: var(--bg); color: var(--fg); }
+.topbar { display: flex; justify-content: space-between; align-items: center; padding: 12px 20px;
+          border-bottom: 1px solid var(--border); }
+.topbar h1 { font-size: 18px; margin: 0; }
+main { max-width: 720px; margin: 0 auto; padding: 16px; }
+.card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+.hidden { display: none !important; }
+.muted, .meta { color: var(--muted); font-size: 14px; }
+.settings { display: flex; gap: 20px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
+.toggle { display: flex; gap: 6px; align-items: center; cursor: pointer; }
+.pinned { position: sticky; top: 0; z-index: 1; box-shadow: 0 2px 8px rgba(0,0,0,.06); }
+.sentence { font-size: 26px; margin: 6px 0 0; }
+.chat { display: flex; flex-direction: column; gap: 10px; margin: 16px 0; }
+.bubble { padding: 10px 14px; border-radius: 12px; max-width: 85%; white-space: pre-wrap; }
+.bubble.host { background: var(--host); align-self: flex-start; }
+.bubble.player { background: var(--player); align-self: flex-end; }
+.bubble .kind { display: block; font-size: 12px; color: var(--muted); margin-bottom: 2px; }
+.composer textarea { width: 100%; padding: 10px; border-radius: 10px; border: 1px solid var(--border);
+                     background: var(--card); color: var(--fg); font: inherit; resize: vertical; }
+.actions { display: flex; gap: 8px; margin-top: 8px; }
+button { padding: 8px 14px; border-radius: 8px; border: 1px solid var(--border); background: var(--card);
+         color: var(--fg); font: inherit; cursor: pointer; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button:disabled { opacity: .5; cursor: default; }
+input[type=email], select { padding: 8px; border-radius: 8px; border: 1px solid var(--border);
+                            background: var(--card); color: var(--fg); font: inherit; }
+#signin-form { display: flex; gap: 8px; }
+.status-complete { color: var(--ok); font-weight: 600; }
+.error { color: var(--err); min-height: 1.5em; }
