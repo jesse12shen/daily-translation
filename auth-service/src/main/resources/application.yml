@@ -1,0 +1,43 @@
+server:
+  port: ${PORT:9000}
+
+spring:
+  application:
+    name: auth-service
+  datasource:
+    # Local dev: an H2 file in ./data, in Postgres mode so the same migrations run on Postgres.
+    # Production: AUTH_DB_URL=jdbc:postgresql://host:5432/auth plus AUTH_DB_USER / AUTH_DB_PASSWORD.
+    url: ${AUTH_DB_URL:jdbc:h2:file:./data/auth;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH}
+    username: ${AUTH_DB_USER:sa}
+    password: ${AUTH_DB_PASSWORD:}
+  security:
+    oauth2:
+      authorizationserver:
+        # Must match what client apps put in OIDC_ISSUER, exactly.
+        issuer: ${AUTH_ISSUER:http://localhost:9000}
+        client:
+          daily-translation:
+            registration:
+              client-id: ${DAILY_TRANSLATION_CLIENT_ID:daily-translation}
+              # "{noop}" means stored as-is; in production store a bcrypt hash: {bcrypt}$2a$...
+              client-secret: ${DAILY_TRANSLATION_CLIENT_SECRET:{noop}dev-client-secret}
+              client-authentication-methods: client_secret_basic,client_secret_post
+              authorization-grant-types: authorization_code
+              redirect-uris: ${DAILY_TRANSLATION_REDIRECT_URI:http://localhost:8000/auth/callback}
+              post-logout-redirect-uris: ${DAILY_TRANSLATION_POST_LOGOUT_URI:http://localhost:8000/}
+              scopes: openid,profile,email
+            require-proof-key: true
+            require-authorization-consent: false
+
+auth:
+  jwk-file: ${AUTH_JWK_FILE:data/jwk.json}
+  magic-link-ttl: 10m
+  min-password-length: 12
+  passkeys:
+    rp-id: ${AUTH_PASSKEY_RP_ID:localhost}
+    rp-name: Daily Translation
+    allowed-origins: ${AUTH_PASSKEY_ORIGINS:http://localhost:9000}
+
+logging:
+  level:
+    dev.dailytranslation.auth: INFO

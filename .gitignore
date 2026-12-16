@@ -11,3 +11,8 @@ htmlcov/
 .DS_Store
 .idea/
 .vscode/
+
+# auth service: build output and local data (data/jwk.json is the private signing key)
+auth-service/target/
+auth-service/data/
+auth-service.log

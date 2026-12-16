@@ -7,5 +7,7 @@ httpx>=0.27
 slowapi>=0.1.9
 apscheduler>=3.10,<4
 itsdangerous>=2.2
+# OpenID Connect client for signing in through the Spring auth service
+authlib>=1.9,<2
 # Postgres driver (only needed when DATABASE_URL points at Postgres)
 psycopg[binary]>=3.2

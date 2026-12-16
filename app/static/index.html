@@ -15,11 +15,18 @@
   <main>
     <section id="signin" class="card hidden">
       <h2>Sign in to play</h2>
-      <p class="muted">Dev sign-in: any email works locally.</p>
-      <form id="signin-form">
-        <input id="email" type="email" placeholder="you@example.com" required>
-        <button type="submit">Sign in</button>
-      </form>
+      <div id="signin-oidc" class="hidden">
+        <p class="muted">Use your Daily Translation account: password, emailed link or passkey.</p>
+        <a class="button primary" href="/auth/login">Sign in or create an account</a>
+      </div>
+      <div id="signin-dev" class="hidden">
+        <p class="muted">Dev sign-in: any email works locally.</p>
+        <form id="signin-form">
+          <input id="email" type="email" placeholder="you@example.com" required>
+          <button type="submit">Sign in</button>
+        </form>
+      </div>
+      <p id="signin-error" class="error"></p>
     </section>
 
     <section id="game" class="hidden">

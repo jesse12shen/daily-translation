@@ -28,10 +28,14 @@ function renderAccount() {
   if (!player) return;
   const name = document.createElement("span");
   name.className = "muted";
-  name.textContent = player.authId.replace(/^dev:/, "") + " ";
+  name.textContent = (player.email || player.authId) + " ";
   const out = document.createElement("button");
   out.textContent = "Sign out";
-  out.onclick = async () => { await api("/auth/logout", { method: "POST" }); location.reload(); };
+  out.onclick = async () => {
+    const res = await api("/auth/logout", { method: "POST" });
+    // In OIDC mode, also end the session at the auth service, which then sends the browser back here.
+    if (res.logoutUrl) location.href = res.logoutUrl; else location.reload();
+  };
   el.append(name, out);
 }
 
@@ -78,10 +82,26 @@ async function setup() {
   try {
     player = await api("/api/players/me");
   } catch (e) {
-    if (e.status === 401) { $("signin").classList.remove("hidden"); return; }
+    if (e.status === 401) { await showSignIn(); return; }
     throw e;
   }
   startGame();
+}
+
+const SIGNIN_ERRORS = {
+  cancelled: "Sign-in was cancelled.",
+  failed: "Sign-in didn't work. Please try again.",
+};
+
+async function showSignIn() {
+  const { mode } = await api("/auth/config");
+  $(mode === "dev" ? "signin-dev" : "signin-oidc").classList.remove("hidden");
+  const err = new URLSearchParams(location.search).get("signin_error");
+  if (err) {
+    $("signin-error").textContent = SIGNIN_ERRORS[err] || SIGNIN_ERRORS.failed;
+    history.replaceState(null, "", "/");
+  }
+  $("signin").classList.remove("hidden");
 }
 
 async function startGame() {

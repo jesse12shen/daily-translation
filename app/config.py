@@ -16,7 +16,19 @@ class Settings(BaseSettings):
     llm_api_key: str = ""
     llm_timeout_seconds: float = 30.0
 
-    auth_mode: str = "dev"  # "dev" | "off"
+    # Sign-in. "oidc": players sign in through the Spring auth service (auth-service/).
+    # "dev": the email-only sign-in for tests and local runs without the auth service. Never in production.
+    auth_mode: str = "oidc"  # "oidc" | "dev"
+
+    # OpenID Connect client settings. The issuer must match the auth service's issuer exactly.
+    oidc_issuer: str = "http://localhost:9000"
+    oidc_client_id: str = "daily-translation"
+    oidc_client_secret: str = ""
+    oidc_scopes: str = "openid profile email"
+    # Leave empty to use this app's own /auth/callback and / as seen in the request.
+    oidc_redirect_uri: str = ""
+    oidc_post_logout_redirect_uri: str = ""
+    oidc_timeout_seconds: float = 10.0
 
     languages: str = "zh,ja,es,fr"
     levels: str = "1"
