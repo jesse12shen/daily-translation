@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Your account · Daily Translation</title>
+  <link rel="stylesheet" th:href="@{/css/style.css}" href="/css/style.css">
+</head>
+<body>
+  <h1>Your account</h1>
+  <p>Signed in as <strong th:text="${email}">you@example.com</strong>.</p>
+  <p><a class="button" th:href="@{/webauthn/register}">Add or manage passkeys</a></p>
+  <form th:action="@{/logout}" method="post">
+    <button type="submit">Sign out</button>
+  </form>
+</body>
+</html>

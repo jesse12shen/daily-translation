@@ -27,9 +27,11 @@ main { max-width: 720px; margin: 0 auto; padding: 16px; }
 .composer textarea { width: 100%; padding: 10px; border-radius: 10px; border: 1px solid var(--border);
                      background: var(--card); color: var(--fg); font: inherit; resize: vertical; }
 .actions { display: flex; gap: 8px; margin-top: 8px; }
+button, a.button { display: inline-block; text-decoration: none; color: inherit; }
 button { padding: 8px 14px; border-radius: 8px; border: 1px solid var(--border); background: var(--card);
          color: var(--fg); font: inherit; cursor: pointer; }
-button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+a.button { padding: 8px 14px; border-radius: 8px; border: 1px solid var(--border); background: var(--card); }
+button.primary, a.button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 button:disabled { opacity: .5; cursor: default; }
 input[type=email], select { padding: 8px; border-radius: 8px; border: 1px solid var(--border);
                             background: var(--card); color: var(--fg); font: inherit; }

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Create an account · Daily Translation</title>
+  <link rel="stylesheet" th:href="@{/css/style.css}" href="/css/style.css">
+</head>
+<body>
+  <h1>Create an account</h1>
+  <form th:action="@{/register}" th:object="${form}" method="post">
+    <input type="email" th:field="*{email}" placeholder="Email" autocomplete="username" required autofocus>
+    <span class="error" th:if="${#fields.hasErrors('email')}" th:errors="*{email}"></span>
+
+    <input type="password" th:field="*{password}" autocomplete="new-password" required
+           th:placeholder="|Password (at least ${minPasswordLength} characters)|">
+    <span class="error" th:if="${#fields.hasErrors('password')}" th:errors="*{password}"></span>
+
+    <input type="password" th:field="*{confirmPassword}" placeholder="Password again" autocomplete="new-password" required>
+    <span class="error" th:if="${#fields.hasErrors('confirmPassword')}" th:errors="*{confirmPassword}"></span>
+
+    <button class="primary" type="submit">Create account</button>
+  </form>
+  <p class="muted">You can add a passkey after you sign in.</p>
+  <hr>
+  <p class="muted">Already have an account? <a th:href="@{/login}">Sign in</a></p>
+</body>
+</html>

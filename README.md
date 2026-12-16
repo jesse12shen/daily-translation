@@ -6,17 +6,34 @@ Built with FastAPI, following `backend-design.md` (the backend sketch) and the h
 
 ## Quick start
 
+Sign-in lives in a separate service, `auth-service/` (Spring Boot 4 with Spring Security 7's built-in Authorization Server). It owns accounts, passwords, passkeys and emailed sign-in links, and issues OpenID Connect tokens. This app trusts those tokens and keeps its own session cookie.
+
+You need Python 3.12+ and Java 21 (Maven 3.9+). Start the auth service first:
+
+```bash
+cd auth-service
+mvn spring-boot:run              # http://localhost:9000, H2 file database in auth-service/data/
+```
+
+Then, in another terminal, the game:
+
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements-dev.txt
-cp .env.example .env            # defaults: SQLite + fake LLM, no API key needed
+cp .env.example .env            # SQLite + fake LLM + sign-in through localhost:9000
 alembic upgrade head            # create the tables
 uvicorn app.main:app --reload
 ```
 
-Open http://localhost:8000, sign in with any email (dev sign-in), and play. Interactive API docs are at http://localhost:8000/docs.
+Open http://localhost:8000 (use `localhost`, not `127.0.0.1`, because the auth service only accepts that redirect address), choose **Sign in**, create an account on the auth service and you land back in the game. Interactive API docs are at http://localhost:8000/docs.
 
-Run the tests with `pytest`.
+In development the auth service writes emailed sign-in links to its log instead of sending mail.
+
+Run the tests with `pytest` here and `mvn test` in `auth-service/`. With both services running, `AUTH_LOG=<auth service log file> python scripts/e2e_signin.py` walks the whole round trip: register, password sign-in, logout from both, then sign-in by emailed link as the same player.
+
+### Without the auth service
+
+Set `AUTH_MODE=dev` to get the old any-email sign-in back for quick local runs. The tests use it. Never use it in production.
 
 ### Using a real LLM
 
@@ -45,9 +62,11 @@ Set `DATABASE_URL=postgresql+psycopg://user:password@host:5432/daily_translation
 | `app/llm.py` | The one LLM abstraction: `FakeLLM` and `OpenAICompatibleLLM` (httpx), JSON validated with Pydantic |
 | `app/prompts/` | `game_prompt.md` (host rules), `app_context.md` (web-app rules + JSON contract), `sentence_prompt.md` |
 | `app/scheduler.py` | APScheduler job that makes each day's sentences at 00:05 UTC |
-| `app/auth.py` | Dev email sign-in and the `current_player` dependency |
+| `app/oidc.py` | The OpenID Connect client (Authlib) for the auth service: discovery, PKCE, ID token checks |
+| `app/auth.py` | Finds or creates the player for an issuer + subject, session sign-in, the `current_player` dependency |
+| `auth-service/` | The Spring sign-in service; see `auth-service/README.md` |
 | `app/static/` | The webpage: sentence pinned on top, chat below, answers toggle |
-| `alembic/` | Migrations (`0001` creates all tables) |
+| `alembic/` | Migrations (`0001` creates all tables, `0002` matches players on issuer + subject) |
 
 ### API
 
@@ -58,7 +77,10 @@ Set `DATABASE_URL=postgresql+psycopg://user:password@host:5432/daily_translation
 | GET | `/api/rounds/{id}` | Sentence + message history |
 | POST | `/api/rounds/{id}/messages` `{text, kind}` | `kind` is `attempt` or `question`. Returns `{reply, verdict, status}` |
 | GET/PATCH | `/api/players/me` | `{answersMode, targetLanguage, nativeLanguage, level}` |
-| POST | `/auth/dev-login` `{email}`, `/auth/logout` | Dev sign-in (only when `AUTH_MODE=dev`) |
+| GET | `/auth/config` | `{mode}`: `oidc` or `dev`, so the page shows the right sign-in |
+| GET | `/auth/login`, `/auth/callback` | Sign-in through the auth service (authorization code + PKCE). Only when `AUTH_MODE=oidc` |
+| POST | `/auth/logout` | Clears this app's session. In `oidc` mode returns `{logoutUrl}` to end the auth service session too |
+| POST | `/auth/dev-login` `{email}` | Dev sign-in (only when `AUTH_MODE=dev`) |
 | POST | `/internal/daily-job` | Runs the daily job from cron; needs header `X-Internal-Token: $INTERNAL_JOB_TOKEN` |
 
 ### Guardrails
@@ -78,7 +100,7 @@ The design left these open; I took the simplest option for each:
 - **Reset time:** one shared reset at midnight UTC, so the whole group shares a day.
 - **Levels:** one level (`LEVELS=1`) per language at launch.
 - **After a correct round:** the game stays strictly daily. Questions are still allowed after completion.
-- **Sign-in:** a dev-only email sign-in for now. Swap in a magic link or Google sign-in before going public, and set `AUTH_MODE=off`.
+- **Sign-in:** handled by the Spring auth service, which other apps can share later. This app only matches players by the token's issuer and subject (`sub` is the auth service's account id, not the email), so a changed email never splits a player.
 - **Daily job:** APScheduler inside the app, plus `/internal/daily-job` for cron. `/api/today` also generates lazily, so a missed job never leaves players without a sentence.
 - **LLM client:** a plain OpenAI-compatible HTTP client (works with OpenRouter, OpenAI and others) instead of an extra SDK dependency.
 - **Sync endpoints:** routes are plain `def` (FastAPI runs them in a thread pool) with a sync DB session and sync httpx, which keeps the code simple.
@@ -86,6 +108,6 @@ The design left these open; I took the simplest option for each:
 
 ## Next steps
 
-- Real sign-in (magic link or Google).
+- Auth service before going public: send sign-in links by real email, add a second sign-in step (MFA), keep sign-in grants in the database instead of memory, run it on Postgres, and set a real client secret and issuer URL.
 - More languages and levels, and per-player local reset if the group wants it.
 - Deploy (e.g. a container with Postgres) and run the daily job from a scheduler.

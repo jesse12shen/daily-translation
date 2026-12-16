@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Check your email · Daily Translation</title>
+  <link rel="stylesheet" th:href="@{/css/style.css}" href="/css/style.css">
+</head>
+<body>
+  <h1>Check your email</h1>
+  <p>If there's an account for that address, a sign-in link is on its way. It works once and expires soon.</p>
+  <p class="muted">Running locally? The link is in the auth service's log.</p>
+  <p><a th:href="@{/login}">Back to sign in</a></p>
+</body>
+</html>

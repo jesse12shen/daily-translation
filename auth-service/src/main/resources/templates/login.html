@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in · Daily Translation</title>
+  <link rel="stylesheet" th:href="@{/css/style.css}" href="/css/style.css">
+  <script th:src="@{/login/webauthn.js}"></script>
+  <script th:inline="javascript">
+    // Spring Security's webauthn.js runs the passkey ceremony; it needs the CSRF header for its POSTs.
+    const csrfHeaders = { [ /*[[${_csrf.headerName}]]*/ "X-CSRF-TOKEN" ]: /*[[${_csrf.token}]]*/ "" };
+    document.addEventListener("DOMContentLoaded",
+      () => setupLogin(csrfHeaders, /*[[@{/}]]*/ "/".replace(/\/$/, ""), document.getElementById("passkey-signin")));
+  </script>
+</head>
+<body>
+  <h1>Sign in to Daily Translation</h1>
+
+  <p class="notice" th:if="${param.registered}">Your account is ready. Sign in below.</p>
+  <p class="notice" th:if="${param.logout}">You're signed out.</p>
+  <p class="error" th:if="${param.error}">That didn't work. Check your email and password, or use a sign-in link.</p>
+
+  <form th:action="@{/login}" method="post">
+    <input type="email" name="username" placeholder="Email" autocomplete="username webauthn" required autofocus>
+    <input type="password" name="password" placeholder="Password" autocomplete="current-password" required>
+    <button class="primary" type="submit">Sign in</button>
+  </form>
+
+  <h2>Or get a sign-in link</h2>
+  <form th:action="@{/ott/generate}" method="post">
+    <input type="email" name="username" placeholder="Email" required>
+    <button type="submit">Email me a link</button>
+  </form>
+
+  <h2>Or use a passkey</h2>
+  <button id="passkey-signin" type="button">Sign in with a passkey</button>
+
+  <hr>
+  <p class="muted">New here? <a th:href="@{/register}">Create an account</a></p>
+</body>
+</html>
