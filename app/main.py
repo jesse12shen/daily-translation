@@ -1,17 +1,22 @@
 import logging
 import secrets
 from contextlib import asynccontextmanager
+from functools import lru_cache
 from pathlib import Path
 
+import httpx
+from authlib.integrations.starlette_client import OAuthError
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
-from fastapi.responses import FileResponse
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import FileResponse, RedirectResponse
+from joserfc.errors import JoseError
 from fastapi.staticfiles import StaticFiles
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from sqlmodel import Session
 from starlette.middleware.sessions import SessionMiddleware
 
-from .auth import current_player, get_or_create_player, rate_limit_key
+from .auth import DEV_ISSUER, current_player, get_or_create_player, rate_limit_key, sign_in
 from .config import LANGUAGE_NAMES, Settings, get_settings, language_name
 from .db import get_session
 from .game import (
@@ -24,7 +29,9 @@ from .game import (
 )
 from .llm import HostLLM, LLMError, get_llm
 from .models import DailySentence, Player, Round
+from .oidc import CLIENT_NAME, build_oauth, end_session_url
 from .schemas import (
+    AuthConfigOut,
     DevLoginIn,
     MessageOut,
     PlayerOut,
@@ -37,6 +44,7 @@ from .schemas import (
 )
 
 logging.basicConfig(level=logging.INFO)
+log = logging.getLogger(__name__)
 STATIC = Path(__file__).parent / "static"
 settings = get_settings()
 limiter = Limiter(key_func=rate_limit_key)
@@ -72,6 +80,16 @@ def settings_dep() -> Settings:
     return get_settings()
 
 
+@lru_cache
+def _oauth():
+    return build_oauth(get_settings())
+
+
+def oauth_dep():
+    """The OpenID Connect client for the auth service. Tests override this with a fake provider."""
+    return _oauth().create_client(CLIENT_NAME)
+
+
 def _today_out(s: DailySentence) -> TodayOut:
     return TodayOut(
         id=s.id, language=s.language, language_name=language_name(s.language), level=s.level, date=s.date, text=s.text
@@ -81,7 +99,9 @@ def _today_out(s: DailySentence) -> TodayOut:
 def _player_out(p: Player) -> PlayerOut:
     return PlayerOut(
         id=p.id,
+        auth_issuer=p.auth_issuer,
         auth_id=p.auth_id,
+        email=p.email,
         native_language=p.native_language,
         target_language=p.target_language,
         level=p.level,
@@ -130,19 +150,83 @@ def languages(s: Settings = Depends(settings_dep)):
 # ---------------------------------------------------------------- auth
 
 
-@app.post("/auth/dev-login")
-def dev_login(body: DevLoginIn, request: Request, session: Session = Depends(get_session)):
-    if settings.auth_mode != "dev":
+@app.get("/auth/config", response_model=AuthConfigOut)
+def auth_config(s: Settings = Depends(settings_dep)):
+    """Tells the webpage which sign-in to show."""
+    return AuthConfigOut(mode=s.auth_mode)
+
+
+@app.get("/auth/login")
+async def oidc_login(request: Request, s: Settings = Depends(settings_dep), client=Depends(oauth_dep)):
+    """Send the browser to the auth service to sign in (authorization code flow with PKCE)."""
+    if s.auth_mode != "oidc":
         raise HTTPException(404)
-    player = get_or_create_player(session, f"dev:{body.email.strip().lower()}")
-    request.session["player_id"] = player.id
+    redirect_uri = s.oidc_redirect_uri or str(request.url_for("oidc_callback"))
+    try:
+        return await client.authorize_redirect(request, redirect_uri)
+    except (httpx.HTTPError, OAuthError) as e:
+        log.warning("Couldn't reach the auth service at %s: %s", s.oidc_issuer, e)
+        raise HTTPException(503, "Sign-in is unavailable right now. Try again in a minute.")
+
+
+@app.get("/auth/callback")
+async def oidc_callback(
+    request: Request,
+    s: Settings = Depends(settings_dep),
+    client=Depends(oauth_dep),
+    session: Session = Depends(get_session),
+):
+    """The auth service sends the browser back here with a code. Exchange it and check the ID token."""
+    if s.auth_mode != "oidc":
+        raise HTTPException(404)
+    if "error" in request.query_params:  # e.g. the person cancelled at the auth service
+        return RedirectResponse("/?signin_error=cancelled", status_code=303)
+    try:
+        # Checks state, then (with the PKCE verifier) swaps the code for tokens, then verifies the ID
+        # token's signature against the issuer's JWKS plus its iss, aud, exp and nonce.
+        token = await client.authorize_access_token(request)
+    except (OAuthError, JoseError, httpx.HTTPError, ValueError) as e:
+        log.warning("Sign-in callback rejected: %s", e)
+        return RedirectResponse("/?signin_error=failed", status_code=303)
+    claims = token.get("userinfo") or {}
+    if claims.get("iss") != s.oidc_issuer or not claims.get("sub"):
+        log.warning("ID token from unexpected issuer %r", claims.get("iss"))
+        return RedirectResponse("/?signin_error=failed", status_code=303)
+    player = await run_in_threadpool(get_or_create_player, session, claims["iss"], claims["sub"], claims.get("email"))
+    sign_in(request, player, token.get("id_token"))
+    return RedirectResponse("/", status_code=303)
+
+
+@app.post("/auth/dev-login")
+def dev_login(
+    body: DevLoginIn, request: Request, session: Session = Depends(get_session), s: Settings = Depends(settings_dep)
+):
+    """Email-only sign-in for tests and local runs without the auth service. Off unless AUTH_MODE=dev."""
+    if s.auth_mode != "dev":
+        raise HTTPException(404)
+    email = body.email.strip().lower()
+    player = get_or_create_player(session, DEV_ISSUER, email, email)
+    sign_in(request, player)
     return _player_out(player)
 
 
 @app.post("/auth/logout")
-def logout(request: Request):
+async def logout(request: Request, s: Settings = Depends(settings_dep), client=Depends(oauth_dep)):
+    """Ends this app's session. In OIDC mode it also returns the auth service's logout URL, so the
+    webpage can end that session too (otherwise the next "Sign in" would skip the password)."""
+    id_token = request.session.get("id_token")
     request.session.clear()
-    return {"ok": True}
+    out: dict = {"ok": True}
+    if s.auth_mode == "oidc" and id_token:
+        post_logout = s.oidc_post_logout_redirect_uri or str(request.url_for("index"))
+        try:
+            url = await end_session_url(client, id_token, post_logout, s.oidc_client_id)
+        except (httpx.HTTPError, OAuthError) as e:
+            log.warning("Couldn't reach the auth service to sign out there: %s", e)
+            url = None
+        if url:
+            out["logoutUrl"] = url
+    return out
 
 
 # ---------------------------------------------------------------- game API

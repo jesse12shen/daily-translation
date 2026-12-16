@@ -28,8 +28,13 @@ class MessageKind(str, Enum):
 
 
 class Player(SQLModel, table=True):
+    # A player is whoever the issuer says they are: matched on (issuer, subject), never on email.
+    __table_args__ = (UniqueConstraint("auth_issuer", "auth_id", name="uq_player_issuer_subject"),)
+
     id: Optional[int] = Field(default=None, primary_key=True)
-    auth_id: str = Field(index=True, unique=True, max_length=255)
+    auth_issuer: str = Field(default="dev", max_length=255)  # the ID token's "iss", or "dev" for dev sign-in
+    auth_id: str = Field(max_length=255)  # the ID token's "sub" (the email for dev sign-in)
+    email: Optional[str] = Field(default=None, max_length=255)  # for display only, never for matching
     native_language: str = Field(default="en", max_length=16)
     target_language: str = Field(default="zh", max_length=16)
     level: int = Field(default=1)
