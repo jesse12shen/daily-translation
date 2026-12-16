@@ -54,7 +54,9 @@ class PostMessageOut(CamelModel):
 
 class PlayerOut(CamelModel):
     id: int
+    auth_issuer: str
     auth_id: str
+    email: Optional[str] = None
     native_language: str
     target_language: str
     level: int
@@ -84,3 +86,7 @@ class SentenceJSON(BaseModel):
     text: str
     reference_translation: str
     notes: str = ""
+
+
+class AuthConfigOut(CamelModel):
+    mode: Literal["oidc", "dev"]
